@@ -33,5 +33,3 @@ streamlit run app.py
 
 - Project owner: Ododoade Idowu Adewuyi
 - Advisory support: Axivera Advisory LLC
-- Code and draft documents: written by Claude, an AI assistant
-- Review and commits: Ododoade Idowu Adewuyi
