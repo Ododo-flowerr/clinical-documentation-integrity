@@ -19,7 +19,9 @@ def app(tmp_path, monkeypatch):
     ).run()
 
 
-@pytest.mark.parametrize("page_name", ["Records", "Rules", "Review queue"])
+@pytest.mark.parametrize(
+    "page_name", ["Records", "Rules", "Review queue", "Corrective actions"]
+)
 def test_each_screen_opens_with_the_data_label(app, page_name):
     app.sidebar.radio[0].set_value(page_name).run()
     assert not app.exception
@@ -42,3 +44,32 @@ def test_reviewer_can_confirm_and_reset(app):
     app.sidebar.button[0].click().run()
     assert int(app.metric[0].value) == unreviewed_count
     assert app.metric[1].value == "0"
+
+
+def test_confirmed_deficiency_can_be_fixed_and_closed(app):
+    app.sidebar.radio[0].set_value("Review queue").run()
+    app.text_input[0].set_value("Reviewer 1")
+    app.main.radio[0].set_value(database.CONFIRMED)
+    app.text_area[0].set_value("No session time in the record")
+    app.button[0].click().run()
+
+    app.sidebar.radio[0].set_value("Corrective actions").run()
+    app.text_input[0].set_value("Owner 1")
+    app.text_area[0].set_value("Add the session times")
+    app.button[0].click().run()
+    assert [metric.value for metric in app.metric] == ["1", "0", "0"]
+
+    app.text_area[0].set_value("Late entry added with session times")
+    app.button[0].click().run()
+    assert [metric.value for metric in app.metric] == ["0", "1", "0"]
+
+    app.text_input[0].set_value("owner 1")
+    app.main.radio[0].set_value("Close the case")
+    app.text_area[0].set_value("Times are now documented")
+    app.button[0].click().run()
+    assert "other than the owner" in app.error[0].value
+
+    app.text_input[0].set_value("Reviewer 2")
+    app.button[0].click().run()
+    assert not app.exception
+    assert [metric.value for metric in app.metric] == ["0", "0", "1"]
