@@ -1,0 +1,8 @@
+case_id,encounter_id,check_family,injected_condition,expected_flag,expected_reviewer_outcome
+A,ENC-0001,all,complete,no,none
+B,ENC-0002,session_time,deficiency,yes,confirmed
+C,ENC-0003,signature,false_alert,yes,dismissed
+D,ENC-0004,signature,deficiency,yes,confirmed
+E,ENC-0005,session_time,deficiency,yes,confirmed
+E,ENC-0006,session_time,deficiency,yes,confirmed
+E,ENC-0201,session_time,deficiency,yes,confirmed

@@ -1,0 +1,72 @@
+{
+  "data_label": "Synthetic demonstration data: not real clinical results.",
+  "random_seed": 20261230,
+  "generator_version": "0.1.0",
+  "rules_version": "0.2.0",
+  "periods": {
+    "P1": {
+      "start": "2026-05-01",
+      "end": "2026-07-31"
+    },
+    "P2": {
+      "start": "2026-08-01",
+      "end": "2026-10-31"
+    }
+  },
+  "parameters": {
+    "generator_version": "0.1.0",
+    "rules_version": "0.2.0",
+    "random_seed": 20261230,
+    "records_per_group": 200,
+    "non_comparable_per_group": 20,
+    "recent_starters_per_group": 20,
+    "assessment_window_days": 30,
+    "data_label": "Synthetic demonstration data: not real clinical results.",
+    "providers": {
+      "PROV-A": {
+        "name": "Provider A (fictional)",
+        "setting": "Outpatient psychotherapy, Florida, Puerto Rico and U.S. Virgin Islands",
+        "payer": "Medicare"
+      },
+      "PROV-B": {
+        "name": "Provider B (fictional)",
+        "setting": "Community behavioral health, Maine",
+        "payer": "MaineCare"
+      }
+    },
+    "periods": {
+      "P1": {
+        "start": "2026-05-01",
+        "end": "2026-07-31"
+      },
+      "P2": {
+        "start": "2026-08-01",
+        "end": "2026-10-31"
+      }
+    },
+    "constructed_gap_probability": {
+      "P1": {
+        "session_time": 0.16,
+        "signature": 0.14,
+        "assessment": 0.15
+      },
+      "P2": {
+        "session_time": 0.08,
+        "signature": 0.07,
+        "assessment": 0.07
+      }
+    },
+    "gap_outcome_share": {
+      "false_alert": 0.15,
+      "source_exception": 0.2
+    }
+  },
+  "record_count": 800,
+  "build_commit": "e78c67689012818df67285e3ac9e91c126f7049e",
+  "file_checksums": {
+    "encounters.csv": "70b676db45c4e0ba10ace9db322724ac53d25e849399e081715911bcafa7abeb",
+    "synthetic_truth.csv": "92cfdb7514280c28d3f25151804b792e4880281e9bb12656b152d6e6f30a9a39",
+    "expected_cases.csv": "25634bc6369d85cd8fadba10821287cd6cdf83446febc86c69ef472b9e9dc262",
+    "rules.csv": "07585d2d04953bf31e488d608b2416d4f6b450ce5f009058b2413223777c5d1e"
+  }
+}

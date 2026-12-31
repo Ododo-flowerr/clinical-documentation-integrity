@@ -1,0 +1,31 @@
+{
+  "generator_version": "0.1.0",
+  "rules_version": "0.2.0",
+  "random_seed": 20261230,
+  "records_per_group": 200,
+  "non_comparable_per_group": 20,
+  "recent_starters_per_group": 20,
+  "assessment_window_days": 30,
+  "data_label": "Synthetic demonstration data: not real clinical results.",
+  "providers": {
+    "PROV-A": {
+      "name": "Provider A (fictional)",
+      "setting": "Outpatient psychotherapy, Florida, Puerto Rico and U.S. Virgin Islands",
+      "payer": "Medicare"
+    },
+    "PROV-B": {
+      "name": "Provider B (fictional)",
+      "setting": "Community behavioral health, Maine",
+      "payer": "MaineCare"
+    }
+  },
+  "periods": {
+    "P1": { "start": "2026-05-01", "end": "2026-07-31" },
+    "P2": { "start": "2026-08-01", "end": "2026-10-31" }
+  },
+  "constructed_gap_probability": {
+    "P1": { "session_time": 0.16, "signature": 0.14, "assessment": 0.15 },
+    "P2": { "session_time": 0.08, "signature": 0.07, "assessment": 0.07 }
+  },
+  "gap_outcome_share": { "false_alert": 0.15, "source_exception": 0.2 }
+}
