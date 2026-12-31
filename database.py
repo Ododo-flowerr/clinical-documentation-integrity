@@ -21,7 +21,13 @@ NOT_APPLICABLE = "Not applicable"
 DECISIONS = (CONFIRMED, DISMISSED, MORE_INFORMATION, NOT_APPLICABLE)
 OPEN_DISPOSITIONS = (UNREVIEWED, MORE_INFORMATION)
 
-STATE_TABLES = ("audit_events", "reviews", "flags", "check_results")
+STATE_TABLES = (
+    "audit_events",
+    "actions",
+    "reviews",
+    "flags",
+    "check_results",
+)
 SOURCE_TABLES = ("rules", "encounters")
 
 STATE_SCHEMA = """
@@ -69,6 +75,23 @@ CREATE TRIGGER audit_events_block_delete BEFORE DELETE ON audit_events
 BEGIN SELECT RAISE(ABORT, 'Audit events cannot be deleted'); END;
 """
 
+ACTIONS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS actions (
+    action_id TEXT PRIMARY KEY,
+    confirmed_flag_id TEXT NOT NULL UNIQUE REFERENCES flags (flag_id),
+    owner TEXT NOT NULL,
+    assigned_at TEXT NOT NULL,
+    due_at TEXT NOT NULL,
+    corrective_action TEXT NOT NULL,
+    corrected_at TEXT,
+    closure_evidence TEXT NOT NULL DEFAULT '',
+    returned_at TEXT,
+    verifier TEXT NOT NULL DEFAULT '',
+    verified_at TEXT,
+    status TEXT NOT NULL
+)
+"""
+
 
 def connect(database_path=DATABASE_PATH):
     connection = sqlite3.connect(database_path)
@@ -106,6 +129,7 @@ def reset_demonstration(connection, data_directory=DATA_DIRECTORY):
     )
     rules = load_source_table(connection, "rules", "rule_id", data_directory)
     connection.executescript(STATE_SCHEMA)
+    connection.execute(ACTIONS_SCHEMA)
     service_dates = {
         encounter["encounter_id"]: date.fromisoformat(encounter["service_date"])
         for encounter in encounters
@@ -155,6 +179,43 @@ def is_ready(connection):
     return row[0] == 1
 
 
+def prepare(connection):
+    """Build the database on first use, or add tables from a newer version."""
+    if is_ready(connection):
+        connection.execute(ACTIONS_SCHEMA)
+        connection.commit()
+    else:
+        reset_demonstration(connection)
+
+
+def add_audit_event(
+    connection,
+    item_type,
+    item_id,
+    person,
+    previous_state,
+    new_state,
+    reason,
+    simulated_date,
+):
+    """Append one event. The caller commits it with the matching change."""
+    connection.execute(
+        "INSERT INTO audit_events (recorded_at, simulated_date, person, "
+        "item_type, item_id, previous_state, new_state, reason) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            simulated_date.isoformat(),
+            person,
+            item_type,
+            item_id,
+            previous_state,
+            new_state,
+            reason,
+        ),
+    )
+
+
 def record_decision(
     connection, flag_id, reviewer, decision, reason, decided_on
 ):
@@ -190,17 +251,13 @@ def record_decision(
             "decision = ?, supporting_reason = ? WHERE flag_id = ?",
             (reviewer, completed_on, decision, reason, flag_id),
         )
-        connection.execute(
-            "INSERT INTO audit_events (recorded_at, simulated_date, person, "
-            "item_type, item_id, previous_state, new_state, reason) "
-            "VALUES (?, ?, ?, 'flag', ?, ?, ?, ?)",
-            (
-                datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                decided_on.isoformat(),
-                reviewer,
-                flag_id,
-                previous_state,
-                decision,
-                reason,
-            ),
+        add_audit_event(
+            connection,
+            "flag",
+            flag_id,
+            reviewer,
+            previous_state,
+            decision,
+            reason,
+            decided_on,
         )
