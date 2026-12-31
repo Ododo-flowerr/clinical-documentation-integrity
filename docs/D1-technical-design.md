@@ -52,7 +52,8 @@ Every decision needs a reviewer, reason and date.
 
 Only confirmed deficiencies can have an action. States run `open`, `corrected`,
 `verified closed`. Closure needs evidence and a verifier who is not the action
-owner. The original record is never changed.
+owner. The verifier can also send a fix back to `open` with a reason. The
+original record is never changed.
 
 An append-only `audit_events` table records each change: time, person, item,
 previous state, new state and reason.
@@ -100,4 +101,3 @@ a separate evaluation.
 
 1. The reviewer's qualifications, as they should appear in the documents.
 2. How "Not applicable" and "More information needed" are counted.
-3. The closure check by someone other than the action owner.

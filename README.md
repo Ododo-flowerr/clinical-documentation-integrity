@@ -7,8 +7,8 @@ person for review and tracks corrections.
 
 ## Status
 
-Records, rules and review screens work. Corrective actions, repeat problems and
-the dashboard are next.
+Records, rules, reviews and corrective actions work. Repeat problems and the
+dashboard are next.
 
 ## Setup
 
