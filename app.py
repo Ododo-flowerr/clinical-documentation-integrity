@@ -1,13 +1,17 @@
-"""Demonstration app: records, rules, reviews and corrective actions."""
+"""Demonstration app for the documentation integrity workflow."""
 
 from contextlib import closing
 from datetime import date, timedelta
 
+import altair
 import pandas as pd
 import streamlit as st
 
 import corrective_actions
 import database
+import example_reviews
+import metrics
+from generate_data import PROJECT_ROOT, load_config
 
 DATA_LABEL = "Synthetic demonstration data: not real clinical results."
 OUTCOME_LABELS = {
@@ -16,6 +20,11 @@ OUTCOME_LABELS = {
     "not_applicable": "Not applicable",
     "manual_review": "Manual review",
 }
+PERIOD_COLORS = {"Period 1": "#257de0", "Period 2": "#f47230"}
+CONSTRUCTED_NOTE = (
+    "The lower Period 2 rates were built into the fictional data. They do "
+    "not show a real improvement."
+)
 
 
 def read_table(connection, query, parameters=()):
@@ -23,7 +32,7 @@ def read_table(connection, query, parameters=()):
 
 
 def show_table(table):
-    st.dataframe(table, hide_index=True, use_container_width=True)
+    st.dataframe(table, hide_index=True, width="stretch")
 
 
 def show_details(details):
@@ -366,6 +375,230 @@ def show_actions_page(connection):
     show_history(connection, action["confirmed_flag_id"], action_id)
 
 
+def choose_provider(connection):
+    providers = [
+        row["provider_id"]
+        for row in connection.execute(
+            "SELECT DISTINCT provider_id FROM encounters ORDER BY provider_id"
+        )
+    ]
+    choice = st.selectbox("Provider", ["Both", *providers])
+    return None if choice == "Both" else choice
+
+
+def show_repeats_page(connection):
+    st.header("Repeat problems")
+    st.write(
+        "A problem repeats when the same rule has two or more confirmed "
+        "findings for the same provider and service."
+    )
+    state = metrics.load_state(connection, choose_provider(connection))
+    repeats = metrics.find_repeats(state)
+    if repeats.empty:
+        st.info("No repeats yet. Confirm items in the review queue first.")
+        return
+    repeats["in_both_periods"] = repeats["in_both_periods"].map(
+        {True: "Yes", False: "No"}
+    )
+    show_table(
+        repeats.rename(columns=lambda name: name.replace("_", " ").capitalize())
+    )
+    st.caption(f"Counts are confirmed findings. {DATA_LABEL}")
+
+
+def format_measure(measure):
+    if measure.rate is None:
+        return "No data"
+    if measure.name == "Confirmed deficiency rate":
+        return f"{measure.rate:.1f} per 100"
+    return f"{measure.rate:.1f}%"
+
+
+def show_measures(measures, median_days, closed_count):
+    columns = [*st.columns(3), *st.columns(3)]
+    for column, measure in zip(columns, measures):
+        column.metric(
+            measure.name, format_measure(measure), help=measure.definition
+        )
+        column.caption(f"{measure.numerator} of {measure.denominator}")
+    columns[-1].metric(
+        "Median time to verified closure",
+        "No data" if median_days is None else f"{median_days:g} days",
+        help="From assignment to verified closure, closed actions only.",
+    )
+    columns[-1].caption(f"{closed_count} closed actions")
+
+
+def show_comparison_chart(comparison):
+    """Draw both periods side by side for each rule."""
+    chart_data = pd.concat(
+        [
+            pd.DataFrame(
+                {
+                    "Rule": comparison["rule_id"],
+                    "Period": f"Period {number}",
+                    "Rate": comparison[f"rate_p{number}"].round(1),
+                    "Confirmed": comparison[f"confirmed_p{number}"],
+                    "Eligible": comparison[f"eligible_p{number}"],
+                }
+            )
+            for number in (1, 2)
+        ]
+    )
+    base = altair.Chart(chart_data).encode(
+        x=altair.X(
+            "Rule:N",
+            title=None,
+            axis=altair.Axis(labelAngle=0),
+            scale=altair.Scale(paddingInner=0.5, paddingOuter=0.25),
+        ),
+        xOffset=altair.XOffset(
+            "Period:N", scale=altair.Scale(paddingInner=0.1)
+        ),
+        y=altair.Y("Rate:Q", title="Confirmed per 100 eligible records"),
+        tooltip=[
+            "Rule",
+            "Period",
+            altair.Tooltip("Rate:Q", format=".1f"),
+            "Confirmed",
+            "Eligible",
+        ],
+    )
+    bars = base.mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
+        color=altair.Color(
+            "Period:N",
+            scale=altair.Scale(
+                domain=list(PERIOD_COLORS), range=list(PERIOD_COLORS.values())
+            ),
+            legend=altair.Legend(orient="top", title=None),
+        )
+    )
+    labels = base.mark_text(dy=-8, color="gray").encode(
+        text=altair.Text("Rate:Q", format=".1f")
+    )
+    st.altair_chart(
+        (bars + labels).properties(height=320, title=DATA_LABEL),
+        width="stretch",
+    )
+
+
+def show_comparison(state):
+    st.subheader("Before and after, by rule")
+    comparison = metrics.compare_periods(state)
+    if comparison[["confirmed_p1", "confirmed_p2"]].to_numpy().sum() == 0:
+        st.info("There are no confirmed findings to compare yet.")
+        return comparison
+    show_comparison_chart(comparison)
+    st.caption(
+        f"{CONSTRUCTED_NOTE} Only rule and service groups with at least "
+        f"{metrics.MINIMUM_COMPARABLE_RECORDS} eligible records in each "
+        "period are compared. Undecided flags are not counted."
+    )
+    show_table(
+        pd.DataFrame(
+            {
+                "Rule": comparison["rule_id"],
+                "Provider": comparison["provider_id"],
+                "Service": comparison["service_type"],
+                "Period 1": comparison["confirmed_p1"].astype(str)
+                + " of "
+                + comparison["eligible_p1"].astype(str),
+                "Period 1 rate": comparison["rate_p1"].round(1),
+                "Period 2": comparison["confirmed_p2"].astype(str)
+                + " of "
+                + comparison["eligible_p2"].astype(str),
+                "Period 2 rate": comparison["rate_p2"].round(1),
+                "Change": comparison["change"].round(1),
+            }
+        )
+    )
+    return comparison
+
+
+def show_dashboard_page(connection):
+    st.header("Dashboard")
+    provider_column, period_column = st.columns(2)
+    with provider_column:
+        provider_id = choose_provider(connection)
+    periods = load_config(PROJECT_ROOT / "config.json")["periods"]
+    period_choice = period_column.selectbox("Period", ["Both", *periods])
+    period_ids = list(periods) if period_choice == "Both" else [period_choice]
+    start_date = periods[period_ids[0]]["start"]
+    end_date = periods[period_ids[-1]]["end"]
+
+    state = metrics.load_state(connection, provider_id)
+    flags = state.flags[state.flags["period_id"].isin(period_ids)]
+    counts = flags["current_disposition"].value_counts()
+    count_columns = st.columns(4)
+    count_columns[0].metric("Possible gaps", len(flags))
+    for column, dispositions in zip(
+        count_columns[1:],
+        [
+            (database.CONFIRMED,),
+            metrics.CLEARED_DISPOSITIONS,
+            database.OPEN_DISPOSITIONS,
+        ],
+    ):
+        column.metric(
+            {
+                database.CONFIRMED: "Confirmed",
+                database.DISMISSED: "Cleared",
+                database.UNREVIEWED: "Waiting for a decision",
+            }[dispositions[0]],
+            int(sum(counts.get(name, 0) for name in dispositions)),
+        )
+
+    st.subheader("Measures")
+    measures = [
+        *metrics.calculate_review_measures(state, period_ids),
+        *metrics.calculate_timeliness_measures(state, start_date, end_date),
+    ]
+    median_days, closed_count = metrics.calculate_median_closure_days(
+        state, start_date, end_date
+    )
+    show_measures(measures, median_days, closed_count)
+    st.caption(
+        f"Reviews and actions are counted by date, from {start_date} to "
+        f"{end_date}. {int((state.flags['due_at'] > end_date).sum())} reviews "
+        f"and {int((state.actions['due_at'] > end_date).sum())} actions are "
+        "due after that, so they are left out."
+    )
+    comparison = show_comparison(state)
+
+    st.subheader("Export")
+    scope = f"Provider: {provider_id or 'both'}; period: {period_choice}"
+    summary = metrics.build_summary(
+        measures, median_days, closed_count, scope, DATA_LABEL
+    )
+    comparison.insert(0, "data_label", DATA_LABEL)
+    comparison["note"] = CONSTRUCTED_NOTE
+    summary_column, comparison_column = st.columns(2)
+    summary_column.download_button(
+        "Download measures (CSV)",
+        summary.to_csv(index=False),
+        "measures_summary.csv",
+        "text/csv",
+    )
+    comparison_column.download_button(
+        "Download comparison (CSV)",
+        comparison.to_csv(index=False, float_format="%.1f"),
+        "period_comparison.csv",
+        "text/csv",
+    )
+
+
+def show_example_control(connection):
+    st.sidebar.divider()
+    st.sidebar.caption(
+        "Adds invented reviews and fixes to flags nobody has reviewed. The "
+        "scenario A to E records are left for you."
+    )
+    if st.sidebar.button("Load example reviews"):
+        added_count = example_reviews.load_example_reviews(connection)
+        st.session_state["notice"] = f"{added_count} example reviews added."
+        st.rerun()
+
+
 def show_reset_control(connection):
     st.sidebar.divider()
     is_confirmed = st.sidebar.checkbox(
@@ -382,6 +615,8 @@ PAGES = {
     "Rules": show_rules_page,
     "Review queue": show_review_page,
     "Corrective actions": show_actions_page,
+    "Repeat problems": show_repeats_page,
+    "Dashboard": show_dashboard_page,
 }
 
 
@@ -398,6 +633,7 @@ def main():
         database.prepare(connection)
         page_name = st.sidebar.radio("Go to", list(PAGES))
         show_reset_control(connection)
+        show_example_control(connection)
         PAGES[page_name](connection)
 
 

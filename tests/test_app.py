@@ -20,7 +20,15 @@ def app(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "page_name", ["Records", "Rules", "Review queue", "Corrective actions"]
+    "page_name",
+    [
+        "Records",
+        "Rules",
+        "Review queue",
+        "Corrective actions",
+        "Repeat problems",
+        "Dashboard",
+    ],
 )
 def test_each_screen_opens_with_the_data_label(app, page_name):
     app.sidebar.radio[0].set_value(page_name).run()
@@ -73,3 +81,17 @@ def test_confirmed_deficiency_can_be_fixed_and_closed(app):
     app.button[0].click().run()
     assert not app.exception
     assert [metric.value for metric in app.metric] == ["0", "0", "1"]
+
+
+def test_dashboard_changes_when_example_reviews_are_loaded(app):
+    app.sidebar.radio[0].set_value("Dashboard").run()
+    values_before = {metric.label: metric.value for metric in app.metric}
+    assert values_before["Confirmed"] == "0"
+    assert values_before["False alert rate"] == "No data"
+
+    app.sidebar.button[1].click().run()
+    assert not app.exception
+    values_after = {metric.label: metric.value for metric in app.metric}
+    assert values_after["Possible gaps"] == values_before["Possible gaps"]
+    assert int(values_after["Confirmed"]) > 0
+    assert values_after["False alert rate"] != "No data"
