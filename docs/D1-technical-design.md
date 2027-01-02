@@ -71,6 +71,17 @@ previous state, new state and reason.
 | Verified closure rate       | Verified closed actions / actions due in the period                                                                 |
 | Median resolution time      | Median days from assignment to verified closure, closed actions only                                                |
 
+Counting rules:
+
+- Deficiency, false alert and completeness measures use the service period of
+  each record. Timely review and closure measures use what was due between the
+  start and end of the reporting window. The screen shows how many items fall due
+  after the window and are left out.
+- A record is complete when every check passed or its flag was dismissed or ruled
+  not applicable. An undecided flag means it is not yet counted as complete.
+- Before and after comparisons need at least 150 eligible records per period.
+- Median resolution time covers actions closed inside the window.
+
 A recurring deficiency is two or more confirmed findings for the same rule,
 provider and service type within the simulated periods.
 
@@ -84,10 +95,13 @@ provider and service type within the simulated periods.
 - The lower gap rate in Period 2 is constructed to exercise the comparison. It
   is not an observed improvement.
 
+Example reviewer activity is also generated from the constructed truth. It shows
+how the dashboard behaves and is not evidence of accuracy. Scenario records are
+left out of it.
+
 ## 7. Test plan
 
-Scenarios A to E follow the project scope. Tests F (timely review) and G
-(restart and reset) are added when those features are built. Expected outcomes
+Scenarios A to E follow the project scope. Tests F (timely review) and G (restart and reset) complete the set. Expected outcomes
 are in `data/expected_cases.csv`.
 
 ## 8. Limits and later use
