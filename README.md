@@ -7,8 +7,8 @@ person for review and tracks corrections.
 
 ## Status
 
-Records, rules, reviews and corrective actions work. Repeat problems and the
-dashboard are next.
+All seven parts of the app work: records, rules, flags, reviews, corrective
+actions, repeat problems and the dashboard.
 
 ## Setup
 
@@ -22,6 +22,12 @@ python generate_data.py
 pytest
 streamlit run app.py
 ```
+
+## Try the demonstration
+
+Use **Load example reviews** to fill the dashboard with invented activity. The
+records for scenarios A to E are left for you to review. **Reset demonstration**
+restores the original data.
 
 ## Documents
 

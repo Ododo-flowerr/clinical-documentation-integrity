@@ -33,9 +33,16 @@ condition, exception and reviewer role. `approval_status` shows who approved the
 
 ## `synthetic_truth.csv` and `expected_cases.csv`
 
-Test files only. The app must never read them to make a decision.
+Test files only. The app never reads them to raise or decide a flag.
 `true_state` is `complete`, `deficiency`, `false_alert`, `source_exception` or
 `not_applicable`. `expected_cases.csv` lists scenarios A to E.
+
+## `example_reviews.csv`
+
+Invented reviews, fixes and closure checks, built from the constructed truth by
+`example_reviews.py`. The app loads them only when someone chooses **Load example
+reviews**. They fill the dashboard and are not evidence that the checks are
+accurate.
 
 ## `metadata.json`
 
